@@ -78,8 +78,9 @@ sql/
 | `councillor_stances` | AI-generated stance summaries per councillor per topic with position scores, confidence, and evidence |
 
 **Search infrastructure:**
-- `halfvec(384)` HNSW indexes on agenda_items, motions, matters, bylaws, bylaw_chunks, key_statements, meetings, documents
-- `tsvector` GIN indexes for full-text search on transcript_segments, motions, agenda_items, matters, key_statements
+- `halfvec(384)` HNSW indexes on agenda_items, motions, matters, bylaws, key_statements, documents
+- `tsvector` GIN indexes for full-text search on motions, agenda_items, matters, key_statements (stored `text_search` columns)
+- `transcript_segments` and `document_sections` use a computed `text_search(row)` function plus an expression GIN index instead of a stored column, to stay under the Supabase free-tier 500 MB limit. `row.text_search` and PostgREST `.textSearch("text_search")` work unchanged.
 - 3 `hybrid_search_*` RPC functions using Reciprocal Rank Fusion (vector + FTS)
 - 7 `match_*` RPC functions for vector similarity search
 - `search_results_cache` table for shareable AI answer URLs (30-day TTL)
@@ -134,6 +135,8 @@ pnpm deploy     # build + deploy to Cloudflare Workers
 ### Data Pipeline
 
 See [Pipeline README](apps/pipeline/README.md) for full documentation.
+
+The daily run (`apps/pipeline/scripts/run-pipeline.sh`, launchd at 6am) first backs up the `public` and `auth` schemas with `pg_dump` to `~/Backups/viewroyal-db/` (14 days retained), since the Supabase free tier has no backups. Restore with `pg_restore --no-owner -d "$DATABASE_URL" <file>.dump`.
 
 Quick start:
 

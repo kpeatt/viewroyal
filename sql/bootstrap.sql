@@ -314,7 +314,6 @@ CREATE TABLE transcript_segments (
     is_verified boolean default false,
     is_procedural boolean default false,
     sentiment_score float,
-    text_search tsvector GENERATED ALWAYS AS (to_tsvector('english', coalesce(text_content, ''))) STORED,
     created_at timestamp with time zone default timezone('utc'::text, now()) not null,
     updated_at timestamp with time zone default timezone('utc'::text, now()) not null
 );
@@ -443,7 +442,11 @@ CREATE INDEX IF NOT EXISTS idx_documents_embedding ON documents USING hnsw (embe
 CREATE INDEX IF NOT EXISTS idx_key_statements_embedding ON key_statements USING hnsw (embedding halfvec_cosine_ops);
 
 -- 17b. FULL-TEXT SEARCH INDEXES (GIN)
-CREATE INDEX IF NOT EXISTS idx_ts_segments_fts ON transcript_segments USING GIN (text_search);
+-- transcript_segments.text_search is a computed field (not stored) to save space;
+-- `row.text_search` and PostgREST .textSearch("text_search") resolve to this function.
+CREATE OR REPLACE FUNCTION text_search(transcript_segments) RETURNS tsvector
+LANGUAGE sql IMMUTABLE AS $$ SELECT to_tsvector('english'::regconfig, COALESCE($1.text_content, ''::text)) $$;
+CREATE INDEX IF NOT EXISTS idx_ts_segments_fts ON transcript_segments USING GIN (to_tsvector('english'::regconfig, COALESCE(text_content, ''::text)));
 CREATE INDEX IF NOT EXISTS idx_motions_fts ON motions USING GIN (text_search);
 CREATE INDEX IF NOT EXISTS idx_agenda_items_fts ON agenda_items USING GIN (text_search);
 CREATE INDEX IF NOT EXISTS idx_matters_fts ON matters USING GIN (text_search);
