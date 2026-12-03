@@ -8,6 +8,9 @@ let client: OpenAI | null = null;
 
 function getClient(): OpenAI | null {
   if (!OPENAI_API_KEY) {
+    console.error(
+      "OPENAI_API_KEY is not set at build time; semantic search is disabled.",
+    );
     return null;
   }
   if (!client) {
