@@ -1612,6 +1612,30 @@ class MeetingIngester:
                                 else a["speaker_label"],
                             }
 
+                # The diarizer usually writes resolved names (not labels) into
+                # segment["speaker"], so also link by exact person name.
+                name_map = {
+                    a["name"]: a["person_id"]
+                    for a in alias_map.values()
+                    if a.get("person_id")
+                }
+                unresolved = {
+                    s["speaker"]
+                    for s in segments
+                    if s.get("speaker")
+                    and s["speaker"] not in alias_map
+                    and s["speaker"] not in name_map
+                }
+                if unresolved and not dry_run:
+                    people_res = (
+                        self.supabase.table("people")
+                        .select("id, name")
+                        .in_("name", list(unresolved))
+                        .execute()
+                    )
+                    for p in people_res.data or []:
+                        name_map[p["name"]] = p["id"]
+
                 rows = []
                 # Only prepare rows if we are going to insert them
                 if force_update or dry_run:
@@ -1627,6 +1651,8 @@ class MeetingIngester:
                         if label in alias_map:
                             p_id = alias_map[label]["person_id"]
                             s_name = alias_map[label]["name"]
+                        elif label in name_map:
+                            p_id = name_map[label]
 
                         rows.append(
                             {

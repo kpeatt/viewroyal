@@ -96,7 +96,7 @@ class LocalDiarizer:
         return self._known_fingerprints
 
     def _match_speaker_to_known(
-        self, centroid: np.ndarray, threshold: float = 0.75
+        self, centroid: np.ndarray, threshold: float = 0.85
     ) -> Optional[dict]:
         """
         Match a speaker centroid against known fingerprints.
