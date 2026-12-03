@@ -268,6 +268,8 @@ if __name__ == "__main__":
             folder = app._resolve_target(args.target)
             diarized = set()
             if app.ai_enabled and not args.skip_diarization:
+                if args.rediarize:
+                    app._ensure_audio(folder)
                 print(f"\n--- Diarizing target: {folder} ---")
                 diarized = app._process_audio_files(
                     limit=args.limit, output_dir=folder, rediarize=args.rediarize

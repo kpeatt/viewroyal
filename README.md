@@ -138,6 +138,8 @@ See [Pipeline README](apps/pipeline/README.md) for full documentation.
 
 The daily run (`apps/pipeline/scripts/run-pipeline.sh`, launchd at 6am) first backs up the `public` and `auth` schemas with `pg_dump` to `~/Backups/viewroyal-db/` (14 days retained), since the Supabase free tier has no backups. Restore with `pg_restore --no-owner -d "$DATABASE_URL" <file>.dump`.
 
+Meeting audio is deleted after diarization once the transcript JSON covers at least 90% of it (`config.KEEP_AUDIO = False`). Update detection only needs the JSON. `main.py --target <id> --rediarize` re-downloads the audio from Vimeo when it's missing.
+
 Quick start:
 
 ```bash

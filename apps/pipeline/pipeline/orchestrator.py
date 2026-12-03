@@ -501,11 +501,71 @@ class Archiver:
                 print(
                     f"    [+] Saved transcript to {os.path.basename(json_path)}"
                 )
+                if not config.KEEP_AUDIO and not duration_limit:
+                    self._delete_audio_if_transcribed(audio_path, json_path)
                 # Track the meeting root folder (grandparent of Audio/)
                 meeting_root = os.path.dirname(os.path.dirname(audio_path))
                 processed_folders.add(meeting_root)
 
         return processed_folders
+
+    @staticmethod
+    def _delete_audio_if_transcribed(audio_path, json_path, min_coverage=0.9):
+        """Delete audio once the transcript spans at least min_coverage of it.
+
+        Guards against diarization runs that "succeed" with an empty or
+        truncated transcript (e.g. broken FFmpeg), which would otherwise force
+        a re-download to fix.
+        """
+        duration = LocalDiarizer._get_audio_duration(audio_path)
+        try:
+            segments = parser.extract_transcript_segments(json_path)
+        except (OSError, ValueError):
+            segments = []
+        covered = max((s["end_time"] or 0 for s in segments), default=0)
+        if not duration or covered < duration * min_coverage:
+            print(
+                f"    [i] Keeping audio: transcript covers {covered:.0f}s of "
+                f"{duration or 0:.0f}s"
+            )
+            return
+        size_mb = os.path.getsize(audio_path) / 1e6
+        os.remove(audio_path)
+        print(f"    [-] Deleted audio ({size_mb:.0f} MB); transcript saved")
+
+    def _ensure_audio(self, folder):
+        """Re-download a meeting's audio from Vimeo if it was deleted.
+
+        Needed for --rediarize, which only processes audio files on disk.
+        """
+        audio_dir = os.path.join(folder, "Audio")
+        if any(
+            glob.glob(os.path.join(audio_dir, f"*.{ext}"))
+            for ext in ("mp3", "m4a", "wav")
+        ):
+            return
+
+        supabase_key = config.SUPABASE_SECRET_KEY or config.SUPABASE_KEY
+        supabase = create_client(config.SUPABASE_URL, supabase_key)
+        rel_path = os.path.relpath(folder, BASE_DIR)
+        res = (
+            supabase.table("meetings")
+            .select("video_url")
+            .eq("archive_path", rel_path)
+            .execute()
+        )
+        video_url = res.data[0].get("video_url") if res.data else None
+        if not video_url:
+            print(f"  [!] No audio on disk and no video_url in DB for {rel_path}")
+            return
+
+        print(f"  Audio missing; re-downloading from {video_url}")
+        os.makedirs(audio_dir, exist_ok=True)
+        self.vimeo_client.download_video(
+            {"url": video_url, "title": os.path.basename(folder)},
+            audio_dir,
+            download_audio=True,
+        )
 
     def _ingest_meetings(self, diarized_folders=None, target_folder=None, force_update=False, ai_provider="gemini"):
         from pipeline.ingestion.ingester import MeetingIngester
