@@ -26,6 +26,26 @@ fi
 
 cd "$PIPELINE_DIR"
 
+# Daily DB backup (Supabase free tier has no backups). Keeps 14 days.
+# A failed backup is logged but doesn't block the pipeline.
+BACKUP_DIR="$HOME/Backups/viewroyal-db"
+PG_DUMP="/opt/homebrew/opt/libpq/bin/pg_dump"
+if [ -n "${DATABASE_URL:-}" ] && [ -x "$PG_DUMP" ]; then
+    mkdir -p "$BACKUP_DIR"
+    BACKUP_FILE="$BACKUP_DIR/viewroyal-$(date +%F).dump"
+    if "$PG_DUMP" "$DATABASE_URL" --format=custom --no-owner --no-privileges \
+        --schema=public --schema=auth --file="$BACKUP_FILE.tmp"; then
+        mv "$BACKUP_FILE.tmp" "$BACKUP_FILE"
+        echo "[backup] Saved $BACKUP_FILE ($(du -h "$BACKUP_FILE" | cut -f1))"
+    else
+        rm -f "$BACKUP_FILE.tmp"
+        echo "[backup] pg_dump failed; continuing with pipeline"
+    fi
+    find "$BACKUP_DIR" -name 'viewroyal-*.dump' -mtime +14 -delete
+else
+    echo "[backup] Skipped (DATABASE_URL or pg_dump missing)"
+fi
+
 # Run pipeline in update-mode (detect changes, re-process, notify)
 # Lockfile prevents overlapping runs; logging captures all output to logs/pipeline.log
 "$HOME/.local/bin/uv" run python main.py --update-mode 2>&1
