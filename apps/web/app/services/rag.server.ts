@@ -557,12 +557,13 @@ async function search_motions({
     // Fetch more candidates when filtering by date
     const matchCount = after_date ? 50 : 15;
 
-    const { data } = await getSupabase().rpc("match_motions", {
+    const { data, error } = await getSupabase().rpc("match_motions", {
       query_embedding: embedding,
       match_threshold: 0.5,
       match_count: matchCount,
     });
 
+    if (error) console.error("match_motions RPC failed:", error);
     if (!data || data.length === 0) return [];
 
     const motionIds = data.map((m: any) => m.id);
@@ -612,12 +613,13 @@ async function search_matters({
   if (!embedding) return [];
 
   try {
-    const { data } = await getSupabase().rpc("match_matters", {
+    const { data, error } = await getSupabase().rpc("match_matters", {
       query_embedding: embedding,
       match_threshold: 0.45,
       match_count: 15,
     });
 
+    if (error) console.error("match_matters RPC failed:", error);
     if (!data || data.length === 0) return [];
 
     const matterIds = data.map((m: any) => m.id);
@@ -737,12 +739,13 @@ async function search_key_statements({
   if (!embedding) return [];
 
   try {
-    const { data } = await getSupabase().rpc("match_key_statements", {
+    const { data, error } = await getSupabase().rpc("match_key_statements", {
       query_embedding: embedding,
       match_threshold: 0.5,
       match_count: after_date ? 50 : 20,
     });
 
+    if (error) console.error("match_key_statements RPC failed:", error);
     if (!data || data.length === 0) return [];
 
     const statementIds = data.map((s: any) => s.id);
@@ -1117,8 +1120,9 @@ async function search_document_sections({
       rpcParams.date_from = after_date;
     }
 
-    const { data } = await getSupabase().rpc("hybrid_search_document_sections", rpcParams);
+    const { data, error } = await getSupabase().rpc("hybrid_search_document_sections", rpcParams);
 
+    if (error) console.error("hybrid_search_document_sections RPC failed:", error);
     if (!data || data.length === 0) return [];
 
     // Enrich with document title and meeting date
@@ -1175,7 +1179,7 @@ async function search_bylaws({ query }: { query: string }): Promise<any[]> {
   if (!embedding) return [];
 
   try {
-    const { data } = await getSupabase().rpc("hybrid_search_bylaw_chunks", {
+    const { data, error } = await getSupabase().rpc("hybrid_search_bylaw_chunks", {
       query_text: query,
       query_embedding: JSON.stringify(embedding),
       match_count: 10,
@@ -1184,6 +1188,7 @@ async function search_bylaws({ query }: { query: string }): Promise<any[]> {
       rrf_k: 50,
     });
 
+    if (error) console.error("hybrid_search_bylaw_chunks RPC failed:", error);
     if (!data || data.length === 0) return [];
 
     return data.map((d: any) => ({

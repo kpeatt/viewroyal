@@ -41,6 +41,11 @@ USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTM
 REQUEST_TIMEOUT = 30
 DELAY_BETWEEN_REQUESTS = 0.1
 
+# Delete meeting audio once its diarized transcript JSON covers it (~180 MB per
+# meeting). Update detection only needs the JSON; --target --rediarize
+# re-downloads audio from Vimeo when it's missing.
+KEEP_AUDIO = False
+
 # Cookie Settings for Vimeo
 # Options: 'chrome', 'firefox', 'safari', 'opera', 'edge', 'brave'
 COOKIE_BROWSER = "chrome"

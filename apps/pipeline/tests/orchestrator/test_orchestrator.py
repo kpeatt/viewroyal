@@ -197,6 +197,42 @@ class TestCollectAudioFiles:
         assert len(files) == 1
 
 
+class TestDeleteAudioIfTranscribed:
+    def _write(self, tmp_path, end_time):
+        audio = tmp_path / "meeting.mp3"
+        audio.write_bytes(b"fake mp3")
+        js = tmp_path / "meeting.json"
+        js.write_text(json.dumps({"segments": [
+            {"speaker": "A", "start": 0, "end": end_time, "text": "hi"},
+        ]}))
+        return str(audio), str(js)
+
+    def test_deletes_when_transcript_covers_audio(self, mock_orchestrator_deps, tmp_path):
+        from pipeline.orchestrator import Archiver
+        audio, js = self._write(tmp_path, end_time=995)
+        with patch("pipeline.orchestrator.LocalDiarizer") as ld:
+            ld._get_audio_duration.return_value = 1000.0
+            Archiver._delete_audio_if_transcribed(audio, js)
+        assert not os.path.exists(audio)
+        assert os.path.exists(js)
+
+    def test_keeps_audio_when_transcript_truncated(self, mock_orchestrator_deps, tmp_path):
+        from pipeline.orchestrator import Archiver
+        audio, js = self._write(tmp_path, end_time=300)
+        with patch("pipeline.orchestrator.LocalDiarizer") as ld:
+            ld._get_audio_duration.return_value = 1000.0
+            Archiver._delete_audio_if_transcribed(audio, js)
+        assert os.path.exists(audio)
+
+    def test_keeps_audio_when_duration_unknown(self, mock_orchestrator_deps, tmp_path):
+        from pipeline.orchestrator import Archiver
+        audio, js = self._write(tmp_path, end_time=995)
+        with patch("pipeline.orchestrator.LocalDiarizer") as ld:
+            ld._get_audio_duration.return_value = None
+            Archiver._delete_audio_if_transcribed(audio, js)
+        assert os.path.exists(audio)
+
+
 # ── Target Resolution ──────────────────────────────────────────────────
 
 

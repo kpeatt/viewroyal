@@ -167,12 +167,16 @@ export async function getMeetingById(supabase: SupabaseClient, municipality: Mun
 
   // Fetch active council members for this meeting date to track regrets
   // We need to know who *should* be there, even if they aren't in the attendance list
-  const { data: councilMemberships } = await supabase
+  const { data: councilMemberships, error: councilMembershipsError } = await supabase
     .from("memberships")
-    .select("person_id, organization!inner(classification)")
+    .select("person_id, organization:organizations!inner(classification)")
     .eq("organization.classification", "Council")
     .lte("start_date", meetingRes.data.meeting_date)
     .or(`end_date.is.null,end_date.gte.${meetingRes.data.meeting_date}`);
+
+  if (councilMembershipsError) {
+    console.error("Error fetching council memberships:", councilMembershipsError);
+  }
 
   const activeCouncilMemberIds = (councilMemberships || []).map(
     (m: any) => m.person_id,
