@@ -438,9 +438,7 @@ CREATE INDEX idx_key_statements_person_id ON key_statements(person_id);
 CREATE INDEX IF NOT EXISTS idx_motions_embedding ON motions USING hnsw (embedding halfvec_cosine_ops);
 CREATE INDEX IF NOT EXISTS idx_agenda_items_embedding ON agenda_items USING hnsw (embedding halfvec_cosine_ops);
 CREATE INDEX IF NOT EXISTS idx_matters_embedding ON matters USING hnsw (embedding halfvec_cosine_ops);
-CREATE INDEX IF NOT EXISTS idx_meetings_embedding ON meetings USING hnsw (embedding halfvec_cosine_ops);
 CREATE INDEX IF NOT EXISTS idx_bylaws_embedding ON bylaws USING hnsw (embedding halfvec_cosine_ops);
-CREATE INDEX IF NOT EXISTS idx_bylaw_chunks_embedding ON bylaw_chunks USING hnsw (embedding halfvec_cosine_ops);
 CREATE INDEX IF NOT EXISTS idx_documents_embedding ON documents USING hnsw (embedding halfvec_cosine_ops);
 CREATE INDEX IF NOT EXISTS idx_key_statements_embedding ON key_statements USING hnsw (embedding halfvec_cosine_ops);
 
