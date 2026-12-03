@@ -414,7 +414,7 @@ async function get_statements_by_person({
   }
 
   const { data, error } = await queryBuilder
-    .order("meeting_id", { ascending: false })
+    .order("meetings(meeting_date)", { ascending: false })
     .order("start_time", { ascending: true })
     .limit(50);
 
@@ -449,7 +449,7 @@ async function get_statements_by_person({
   }
 
   const { data: ksData } = await ksQuery
-    .order("meeting_id", { ascending: false })
+    .order("meetings(meeting_date)", { ascending: false })
     .limit(20);
 
   const keyStatements = (ksData || []).map((row: any) => {
@@ -696,7 +696,7 @@ async function search_agenda_items({
       )
       .textSearch("text_search", tsQuery || query)
       .not("category", "eq", "Procedural")
-      .order("meeting_id", { ascending: false })
+      .order("meetings(meeting_date)", { ascending: false })
       .limit(20);
 
     if (after_date) {
