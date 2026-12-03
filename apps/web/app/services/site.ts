@@ -137,7 +137,7 @@ export async function getHomeData(supabase: SupabaseClient, municipalityMeta?: a
         )
         .not("result", "is", null)
         .neq("disposition", "Procedural")
-        .order("meeting_id", { ascending: false })
+        .order("meetings(meeting_date)", { ascending: false })
         .limit(15),
     ]);
 

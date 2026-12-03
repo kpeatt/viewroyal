@@ -475,7 +475,7 @@ export async function getPersonProposals(
       { count: "exact" },
     )
     .eq(column, personId)
-    .order("meeting_id", { ascending: false })
+    .order("meetings(meeting_date)", { ascending: false })
     .range(page * pageSize, (page + 1) * pageSize - 1);
 
   if (error) throw error;

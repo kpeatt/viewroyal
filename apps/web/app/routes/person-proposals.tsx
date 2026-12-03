@@ -67,7 +67,7 @@ export async function loader({ params, request }: Route.LoaderArgs) {
           { count: "exact" },
         )
         .eq("mover_id", id)
-        .order("meeting_id", { ascending: false });
+        .order("meetings(meeting_date)", { ascending: false });
 
       if (data) motions.push(...data.map((m) => ({ ...m, role: "Mover" })));
       if (roleFilter === "Mover") totalCount = count || 0;
@@ -81,7 +81,7 @@ export async function loader({ params, request }: Route.LoaderArgs) {
           { count: "exact" },
         )
         .eq("seconder_id", id)
-        .order("meeting_id", { ascending: false });
+        .order("meetings(meeting_date)", { ascending: false });
 
       if (data) motions.push(...data.map((m) => ({ ...m, role: "Seconder" })));
       if (roleFilter === "Seconder") totalCount = count || 0;
