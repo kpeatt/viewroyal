@@ -267,6 +267,27 @@ class MeetingIngester:
 
         return person_id
 
+    def _delete_orphaned_matters(self, matter_ids):
+        """Delete matters that no longer have agenda items or subscribers."""
+        ids = list(matter_ids)
+        linked = (
+            self.supabase.table("agenda_items")
+            .select("matter_id")
+            .in_("matter_id", ids)
+            .execute()
+        )
+        subscribed = (
+            self.supabase.table("subscriptions")
+            .select("matter_id")
+            .in_("matter_id", ids)
+            .execute()
+        )
+        keep = {r["matter_id"] for r in linked.data + subscribed.data}
+        orphaned = [mid for mid in ids if mid not in keep]
+        if orphaned:
+            self.supabase.table("matters").delete().in_("id", orphaned).execute()
+            print(f"  Removed {len(orphaned)} matters with no remaining agenda items.")
+
     def get_or_create_matter(
         self, identifier, title, date=None, dry_run=False, related_addresses=None
     ):
@@ -1771,19 +1792,23 @@ class MeetingIngester:
                 "  [!] Planned meeting - skipping motions/votes to prevent hallucinations"
             )
 
+        previous_matter_ids = set()
         if refined.get("items"):
             print(f"  Found {len(refined['items'])} agenda items.")
             if not dry_run:
                 # Delete in order to avoid cascade timeout: votes -> motions -> agenda_items
                 existing_items = (
                     self.supabase.table("agenda_items")
-                    .select("id")
+                    .select("id, matter_id")
                     .eq("meeting_id", meeting_id)
                     .execute()
                 )
 
                 if existing_items.data:
                     item_ids = [i["id"] for i in existing_items.data]
+                    previous_matter_ids = {
+                        i["matter_id"] for i in existing_items.data if i.get("matter_id")
+                    }
 
                     # Delete key_statements for these items
                     for iid in item_ids:
@@ -2007,6 +2032,10 @@ class MeetingIngester:
                                 "recusal_reason": v.get("reason"),
                             }
                             self.supabase.table("votes").insert(vote_data).execute()
+
+        # Re-ingesting can re-link items to different matters; drop matters left empty
+        if previous_matter_ids and not dry_run:
+            self._delete_orphaned_matters(previous_matter_ids)
 
         # 7. Geocode agenda items with related_address but no geo data
         if refined.get("items") and not dry_run:
