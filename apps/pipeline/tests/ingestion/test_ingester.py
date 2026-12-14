@@ -434,3 +434,36 @@ class TestIsAgendaNumber:
     )
     def test_real_identifiers(self, ident):
         assert not is_agenda_number(ident)
+
+
+# --- _delete_orphaned_matters ---
+
+
+class TestDeleteOrphanedMatters:
+    @pytest.fixture(autouse=True)
+    def setup_ingester(self):
+        self.ingester = MeetingIngester("http://test.url", "test-key", gemini_key=None)
+        self.ingester.supabase = MagicMock()
+        self.tables = {}
+
+        def table(name):
+            if name not in self.tables:
+                self.tables[name] = MagicMock()
+            return self.tables[name]
+
+        self.ingester.supabase.table.side_effect = table
+
+    def _rows(self, name, rows):
+        self.ingester.supabase.table(name).select.return_value.in_.return_value.execute.return_value.data = rows
+
+    def test_deletes_only_unlinked_unsubscribed(self):
+        self._rows("agenda_items", [{"matter_id": 1}])
+        self._rows("subscriptions", [{"matter_id": 2}])
+        self.ingester._delete_orphaned_matters({1, 2, 3})
+        self.tables["matters"].delete.return_value.in_.assert_called_once_with("id", [3])
+
+    def test_nothing_to_delete(self):
+        self._rows("agenda_items", [{"matter_id": 1}])
+        self._rows("subscriptions", [])
+        self.ingester._delete_orphaned_matters({1})
+        assert "matters" not in self.tables
