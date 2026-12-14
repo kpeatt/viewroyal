@@ -13,7 +13,7 @@ from supabase import Client, create_client
 import pipeline.parser as parser
 from pipeline import utils
 from pipeline.alignment import align_meeting_items
-from pipeline.names import CANONICAL_NAMES
+from pipeline.names import CANONICAL_NAMES, COUNCIL_NAMES
 from pipeline.ingestion.ai_refiner import refine_meeting_data
 # document_chunker kept as fallback — imported dynamically in document_extractor.py
 from pipeline.ingestion.matter_matching import MatterMatcher
@@ -2002,10 +2002,15 @@ class MeetingIngester:
                     motion_id = m_res.data[0]["id"]
 
                     vote_records = mot.get("votes", [])
+                    # The AI returns attendees with or without titles, so also
+                    # match known council members by name.
                     voting_attendees = [
                         a
                         for a in refined.get("attendees", [])
-                        if "Mayor" in a or "Councillor" in a or "Councilor" in a
+                        if "Mayor" in a
+                        or "Councillor" in a
+                        or "Councilor" in a
+                        or a in COUNCIL_NAMES
                     ]
 
                     if mot.get("result") == "CARRIED":
@@ -2020,10 +2025,16 @@ class MeetingIngester:
                                     }
                                 )
 
+                    # "Councillor Clark" and "Carolynne Clark" resolve to the same
+                    # person; keep the first (explicitly recorded) vote.
+                    voted_person_ids = set()
                     for v in vote_records:
                         v_person_id = self.get_or_create_person(
                             v["person_name"], dry_run
                         )
+                        if v_person_id in voted_person_ids:
+                            continue
+                        voted_person_ids.add(v_person_id)
                         if v_person_id and not dry_run:
                             vote_data = {
                                 "motion_id": motion_id,

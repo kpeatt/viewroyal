@@ -539,11 +539,15 @@ class Archiver:
         Needed for --rediarize, which only processes audio files on disk.
         """
         audio_dir = os.path.join(folder, "Audio")
-        if any(
-            glob.glob(os.path.join(audio_dir, f"*.{ext}"))
-            for ext in ("mp3", "m4a", "wav")
-        ):
-            return
+
+        def has_audio():
+            return any(
+                glob.glob(os.path.join(audio_dir, f"*.{ext}"))
+                for ext in ("mp3", "m4a", "wav")
+            )
+
+        if has_audio():
+            return True
 
         supabase_key = config.SUPABASE_SECRET_KEY or config.SUPABASE_KEY
         supabase = create_client(config.SUPABASE_URL, supabase_key)
@@ -557,7 +561,7 @@ class Archiver:
         video_url = res.data[0].get("video_url") if res.data else None
         if not video_url:
             print(f"  [!] No audio on disk and no video_url in DB for {rel_path}")
-            return
+            return False
 
         print(f"  Audio missing; re-downloading from {video_url}")
         os.makedirs(audio_dir, exist_ok=True)
@@ -566,6 +570,10 @@ class Archiver:
             audio_dir,
             download_audio=True,
         )
+        if not has_audio():
+            print(f"  [!] Audio download failed for {rel_path}")
+            return False
+        return True
 
     def _ingest_meetings(self, diarized_folders=None, target_folder=None, force_update=False, ai_provider="gemini"):
         from pipeline.ingestion.ingester import MeetingIngester
