@@ -8,7 +8,12 @@ import os
 import pytest
 from unittest.mock import patch, MagicMock
 
-from pipeline.ingestion.ingester import to_seconds, MeetingIngester
+from pipeline.ingestion.ingester import (
+    MeetingIngester,
+    is_agenda_number,
+    is_section_heading,
+    to_seconds,
+)
 
 
 # --- to_seconds ---
@@ -370,3 +375,62 @@ class TestSelfHealingCheck:
         # Result is None because metadata parsing failed, but we verify it
         # got PAST the "already ingested" check by confirming parser was called
         mock_parser.extract_meeting_metadata.assert_called_once()
+
+
+# --- is_section_heading / is_agenda_number ---
+
+
+class TestIsSectionHeading:
+    @pytest.mark.parametrize(
+        "title",
+        [
+            "Bylaws",
+            "4. BYLAWS",
+            "NEW BUSINESS",
+            "STAFF REPORTS",
+            "MOTIONS & NOTICES OF MOTION",
+            "Petitions & Delegations",
+            "Mayor's Report",
+            "Rising Report",
+            "Business Arising",
+            "Business Arising from Previous Minutes",
+            "Matters Moved from Consent",
+            "Consent Agenda Items",
+            "Public Input",
+            "7.a Correspondence",
+            "b) Reports",
+            "PUBLIC PARTICIPATION PERIOD",
+            "CALL TO ORDER",
+        ],
+    )
+    def test_headings(self, title):
+        assert is_section_heading(title)
+
+    @pytest.mark.parametrize(
+        "title",
+        [
+            None,
+            "",
+            "Plesnik Correspondence",
+            "Climate Coalition Correspondence",
+            "Short-Term Rental Regulations",
+            "Parks and Public Places Bylaw No. 986, 2018",
+            "STAFF REPORTS - Request for Decision - Transportation Master Plan Update",
+            "2026 Master Drainage Plan",
+            "Data Centre Prohibition",
+        ],
+    )
+    def test_not_headings(self, title):
+        assert not is_section_heading(title)
+
+
+class TestIsAgendaNumber:
+    @pytest.mark.parametrize("ident", ["8", "7.a", "10.b", "3.(a)", "12."])
+    def test_agenda_numbers(self, ident):
+        assert is_agenda_number(ident)
+
+    @pytest.mark.parametrize(
+        "ident", [None, "", "Bylaw 986", "C-157-23", "DP 2026-03", "Project N-105", "1185"]
+    )
+    def test_real_identifiers(self, ident):
+        assert not is_agenda_number(ident)

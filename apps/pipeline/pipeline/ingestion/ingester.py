@@ -35,6 +35,44 @@ def to_seconds(val):
     return None
 
 
+# Agenda section headings (e.g. "NEW BUSINESS", "4. BYLAWS") that the AI sometimes
+# returns as items. They are containers, not matters, so they must not create one.
+_SECTION_HEADING_RE = re.compile(
+    r"^(?:"
+    r"new business|unfinished business|other business|business arising(?: from (?:the )?previous minutes)?"
+    r"|bylaws?|reports?|staff reports?|council(?:lor)?s? reports?|mayors? reports?|rising reports?"
+    r"|reports? of committees|committee reports?"
+    r"|motions?|notices? of motions?|motions?(?: and)? notices? of motions?"
+    r"|petitions?(?: and)? delegations?|delegations?|presentations?"
+    r"|correspondence|information items?|consent agenda(?: items)?|matters moved from consent"
+    r"|public (?:input|participation|feedback|comment)(?: period)?|question period"
+    r"|call to order|adjournment|termination"
+    r"|in camera|closed meeting|late items|introduction of late items|announcements"
+    r"|adoption of (?:the )?minutes|approval of (?:the )?agenda|minutes"
+    r")$"
+)
+
+
+def is_section_heading(title):
+    """True if the title is a generic agenda section heading, ignoring numbering and case."""
+    if not title:
+        return False
+    norm = title.lower().strip()
+    # Strip leading numbering such as "4.", "7.a", "b)", "(ii)"
+    norm = re.sub(r"^(?:\(?(?:\d{1,2}|[a-z]|[ivx]{1,4})[.)]\s*)+(?:[a-z]\b[.)]?\s*)?", "", norm)
+    norm = norm.replace("&", " and ").replace("’", "'").replace("'", "")
+    norm = re.sub(r"[^a-z ]", " ", norm)
+    norm = re.sub(r"\s+", " ", norm).strip()
+    return bool(_SECTION_HEADING_RE.match(norm))
+
+
+def is_agenda_number(identifier):
+    """True for agenda item numbers like "8" or "7.a", which the AI sometimes returns as identifiers."""
+    return bool(identifier) and bool(
+        re.fullmatch(r"\d{1,2}(?:\.?\s*\(?[a-z]\)|\.\s*[a-z0-9]{1,2})*\.?", identifier.strip().lower())
+    )
+
+
 class MeetingIngester:
     def __init__(self, supabase_url, supabase_key, gemini_key=None, municipality_id=None):
         if not supabase_url or not supabase_key:
@@ -1794,10 +1832,14 @@ class MeetingIngester:
             # 3. Title similarity matching (new)
             # 4. Create new matter if non-procedural (even without identifier)
             matter_identifier = item.get("matter_identifier")
+            if is_agenda_number(matter_identifier):
+                matter_identifier = None
             if not matter_identifier:
                 matter_identifier = self.extract_identifier_from_text(item.get("title"))
 
             matter_title = item.get("matter_title") or item.get("title")
+            if is_section_heading(matter_title):
+                matter_title = item.get("title")
             related_address = self.normalize_address_list(item.get("related_address"))
 
             # Skip matter linking for procedural items (unless they have an explicit identifier)
@@ -1806,6 +1848,7 @@ class MeetingIngester:
             is_procedural = (
                 item_category in PROCEDURAL_CATEGORIES
                 or item_title_lower in PROCEDURAL_CATEGORIES
+                or is_section_heading(item.get("title"))
             )
 
             if is_procedural and not matter_identifier:
