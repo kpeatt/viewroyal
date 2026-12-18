@@ -1,68 +1,56 @@
-import { ImageResponse } from "workers-og";
+import { ImageResponse, loadGoogleFont } from "workers-og";
+import { buildOgImageElement, readOgImageInput } from "../lib/og-image-template";
 
-function escapeHtml(str: string): string {
-  return str
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#039;");
-}
+// The font is fetched from Google Fonts once per Worker instance and reused,
+// instead of on every render (workers-og's default does a css2 lookup plus a
+// .ttf download each time). Same font and weight workers-og used before, so the
+// images look the same.
+let fontPromise: Promise<ArrayBuffer> | null = null;
 
-function typeLabel(type: string): string {
-  switch (type) {
-    case "meeting":
-      return "Council Meeting";
-    case "person":
-      return "Council Member";
-    case "search":
-      return "Search Result";
-    case "bylaw":
-      return "Bylaw";
-    case "matter":
-      return "Council Matter";
-    case "election":
-      return "Election";
-    default:
-      return "ViewRoyal.ai";
+function loadFont(): Promise<ArrayBuffer> {
+  if (!fontPromise) {
+    fontPromise = loadGoogleFont({ family: "Bitter", weight: 600 }).catch(
+      (err) => {
+        fontPromise = null; // try again on the next request
+        throw err;
+      },
+    );
   }
+  return fontPromise;
 }
+
+/** Static fallback image, served from public/ without running the Worker. */
+const FALLBACK_IMAGE_PATH = "/og-image.png";
 
 export async function loader({ request }: { request: Request }) {
   const url = new URL(request.url);
-  const title = url.searchParams.get("title") || "ViewRoyal.ai";
-  const subtitle = url.searchParams.get("subtitle") || "";
-  const type = url.searchParams.get("type") || "default";
+  const element = buildOgImageElement(readOgImageInput(url));
 
-  const fontSize = title.length > 60 ? 42 : 56;
+  try {
+    const fontData = await loadFont();
+    // workers-og draws the PNG inside the response stream, so a failure would
+    // only surface after a 200 was sent. Read it fully here so errors can be
+    // caught, and so the edge cache gets a complete image to store.
+    const png = await new ImageResponse(element as never, {
+      width: 1200,
+      height: 630,
+      fonts: [{ name: "Bitter", data: fontData, weight: 500, style: "normal" }],
+    }).arrayBuffer();
 
-  const html = `
-    <div style="display: flex; flex-direction: column; width: 1200px; height: 630px; background: linear-gradient(135deg, #18181b 0%, #27272a 100%); padding: 60px; justify-content: space-between; font-family: 'Inter', sans-serif;">
-      <div style="display: flex; flex-direction: column; gap: 16px;">
-        <div style="display: flex; align-items: center; gap: 12px;">
-          <div style="background: #2563eb; color: white; font-size: 14px; font-weight: 800; padding: 6px 16px; border-radius: 9999px; text-transform: uppercase; letter-spacing: 0.1em;">
-            ${escapeHtml(typeLabel(type))}
-          </div>
-        </div>
-        <div style="color: white; font-size: ${fontSize}px; font-weight: 900; line-height: 1.1; max-width: 1000px; overflow: hidden;">
-          ${escapeHtml(title)}
-        </div>
-        ${subtitle ? `<div style="color: #a1a1aa; font-size: 24px; font-weight: 600;">${escapeHtml(subtitle)}</div>` : ""}
-      </div>
-      <div style="display: flex; align-items: center; justify-content: space-between;">
-        <div style="display: flex; align-items: center; gap: 12px;">
-          <div style="color: #3b82f6; font-size: 28px; font-weight: 900;">ViewRoyal.ai</div>
-          <div style="color: #52525b; font-size: 18px; font-weight: 500;">Council Meeting Intelligence</div>
-        </div>
-      </div>
-    </div>
-  `;
-
-  return new ImageResponse(html, {
-    width: 1200,
-    height: 630,
-    headers: {
-      "Cache-Control": "public, max-age=86400, s-maxage=604800",
-    },
-  });
+    return new Response(png, {
+      headers: {
+        "Content-Type": "image/png",
+        "Cache-Control": "public, max-age=86400, s-maxage=604800",
+      },
+    });
+  } catch (err) {
+    console.warn(`[og-image] render failed, using fallback: ${err}`);
+    return new Response(null, {
+      status: 302,
+      headers: {
+        Location: new URL(FALLBACK_IMAGE_PATH, url.origin).toString(),
+        "Cache-Control": "public, max-age=300",
+      },
+    });
+  }
 }
