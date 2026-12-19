@@ -20,6 +20,13 @@ VITE_POSTHOG_KEY = "phc_226LOddoVS0ulfiJfTyz8RdVPpHR3TJFM2i13HlS4sR"
 workers_dev = true
 preview_urls = true
 
+# Social preview images, drawn ahead of time by the pipeline
+# (uv run python main.py --og-images) under og/v1/. Same bucket as the
+# document images served at images.viewroyal.ai.
+[[r2_buckets]]
+binding = "OG_IMAGES"
+bucket_name = "viewroyal-document-images"
+
 [[ratelimits]]
 name = "API_RATE_LIMITER"
 namespace_id = "1001"

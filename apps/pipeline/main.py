@@ -190,6 +190,13 @@ if __name__ == "__main__":
              "Use --target to generate for a specific person ID only.",
     )
 
+    parser.add_argument(
+        "--og-images",
+        action="store_true",
+        help="Draw social preview images for every page and upload missing ones "
+             "to R2. Use --force to redraw all, --limit to cap the count.",
+    )
+
     args = parser.parse_args()
 
     # Set up rotating log file + console logging before any work
@@ -210,7 +217,11 @@ if __name__ == "__main__":
 
         app = Archiver(municipality=municipality)
 
-        if args.classify_topics:
+        if args.og_images:
+            print("\n--- Social preview images ---")
+            from pipeline.og_images import sync_og_images
+            sync_og_images(force=args.force, limit=args.limit)
+        elif args.classify_topics:
             print("\n--- Classifying Agenda Items into Topics ---")
             from pipeline.profiling.topic_classifier import classify_topics
             from pipeline import config as pipeline_config

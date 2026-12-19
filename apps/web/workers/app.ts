@@ -4,6 +4,8 @@ import apiApp from "../app/api";
 
 interface Env {
   API_RATE_LIMITER: RateLimit;
+  /** Pre-drawn social preview images (og/v1/...), uploaded by the pipeline. */
+  OG_IMAGES?: R2Bucket;
   [key: string]: unknown;
 }
 
@@ -24,7 +26,7 @@ const requestHandler = createRequestHandler(
 // ---------------------------------------------------------------------------
 // Edge cache for anonymous page renders
 //
-// Server rendering a page (and drawing a social preview image) costs more CPU
+// Server rendering a page costs more CPU
 // than the Workers free plan allows per request. Most traffic is anonymous
 // (visitors and crawlers), and those pages are the same for everyone, so we
 // keep a copy in Cloudflare's cache and serve it without rendering again.
