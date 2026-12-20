@@ -31,7 +31,8 @@ def mock_orchestrator_deps():
     with patch("pipeline.orchestrator.create_client") as mock_create, \
          patch("pipeline.orchestrator.LocalDiarizer") as mock_diarizer_cls, \
          patch("pipeline.orchestrator.VimeoClient") as mock_vimeo_cls, \
-         patch("pipeline.orchestrator.CivicWebScraper") as mock_scraper_cls:
+         patch("pipeline.orchestrator.CivicWebScraper") as mock_scraper_cls, \
+         patch("pipeline.og_images.sync_og_images") as mock_sync_og:
 
         mock_diarizer = MagicMock()
         mock_diarizer_cls.return_value = mock_diarizer
@@ -54,6 +55,7 @@ def mock_orchestrator_deps():
             "scraper_cls": mock_scraper_cls,
             "scraper": mock_scraper,
             "supabase": mock_supabase,
+            "sync_og_images": mock_sync_og,
         }
 
 
@@ -97,6 +99,7 @@ class TestArchiverRun:
         mock_orchestrator_deps["scraper"].scrape_recursive.assert_called_once()
         archiver._ingest_meetings.assert_called_once()
         archiver._embed_new_content.assert_called_once()
+        mock_orchestrator_deps["sync_og_images"].assert_called_once()
 
     def test_run_skip_docs(self, mock_orchestrator_deps):
         from pipeline.orchestrator import Archiver

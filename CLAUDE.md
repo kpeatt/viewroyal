@@ -36,6 +36,7 @@ uv run python main.py --target 42        # Single meeting by ID
 uv run python main.py --ingest-only      # Phase 4 only
 uv run python main.py --embed-only       # Phase 5 only
 uv run python main.py --rediarize        # Re-diarize from cached transcripts
+uv run python main.py --og-images        # Draw missing social preview images, upload to R2
 uv run pytest                            # All tests
 uv run pytest tests/core/test_parser.py -v  # Single test file
 ```

@@ -146,6 +146,9 @@ class Archiver:
         else:
             print("\n--- Phase 5: Embedding Generation (SKIPPED) ---")
 
+        if not skip_ingest:
+            self._sync_og_images()
+
         print("\n[SUCCESS] Archiving Complete.")
 
     def run_update_check(self):
@@ -280,6 +283,8 @@ class Archiver:
         if not skip_embed:
             print("\n  [update] Embedding new content...")
             self._embed_new_content()
+
+        self._sync_og_images()
 
         print(f"\nUpdate complete: {processed} meetings re-processed")
 
@@ -686,6 +691,19 @@ class Archiver:
                 print(f"  [!] Alert trigger failed for meeting {meeting_id}: {resp.status_code} {resp.text[:200]}")
         except Exception as e:
             print(f"  [!] Alert trigger failed for meeting {meeting_id}: {e}")
+
+    def _sync_og_images(self):
+        """Draw social preview images for pages that don't have one yet.
+
+        Never fails the run: a page without an image uses the site's static one.
+        """
+        print("\n--- Social preview images ---")
+        try:
+            from pipeline.og_images import sync_og_images
+
+            sync_og_images()
+        except Exception as e:
+            print(f"  [!] Preview images skipped: {e}")
 
     def _embed_new_content(self, force=False):
         from pipeline.ingestion.embed import embed_table, TABLE_CONFIG
